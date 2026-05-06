@@ -10710,6 +10710,11 @@ class AIAgent:
                         logger.debug("Session DB update_system_prompt failed: %s", e)
 
         active_system_prompt = self._cached_system_prompt
+        try:
+            from hermes_cli.production_retriever_integration import apply_to_system_prompt as _apply_production_retriever
+            active_system_prompt = _apply_production_retriever(active_system_prompt, user_message, messages)
+        except Exception as exc:
+            logger.warning("production retriever integration failed open: %s", exc)
 
         # ── Preflight context compression ──
         # Before entering the main loop, check if the loaded conversation
