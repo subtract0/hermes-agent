@@ -358,20 +358,22 @@ def _run_long_preview_helper(monkeypatch, tmp_path, preview_length=0):
     return adapter, result
 
 
-def test_all_mode_default_truncation_40_chars(monkeypatch, tmp_path):
-    """When tool_preview_length is 0 (default), all/new mode truncates to 40 chars."""
+def test_all_mode_default_truncation_100_chars_keeps_command_tail(monkeypatch, tmp_path):
+    """When tool_preview_length is 0, all/new mode defaults to 100 chars and keeps command tails."""
     adapter, result = _run_long_preview_helper(monkeypatch, tmp_path, preview_length=0)
     assert result["final_response"] == "done"
     assert adapter.sent
     content = adapter.sent[0]["content"]
-    # The long command should be truncated — total preview <= 40 chars
+    # The long command should be truncated, but not to the old 40-char default.
     assert "..." in content
     # Extract the preview part between quotes
     import re
     match = re.search(r'"(.+)"', content)
     assert match, f"No quoted preview found in: {content}"
     preview_text = match.group(1)
-    assert len(preview_text) <= 40, f"Preview too long ({len(preview_text)}): {preview_text}"
+    assert 40 < len(preview_text) <= 100, f"Preview length wrong ({len(preview_text)}): {preview_text}"
+    assert preview_text.startswith("...")
+    assert preview_text.endswith("tests/gateway/test_run_progress_topics.py -n0 -q")
 
 
 def test_all_mode_respects_custom_preview_length(monkeypatch, tmp_path):

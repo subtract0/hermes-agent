@@ -13141,14 +13141,30 @@ class GatewayRunner:
                 return
             
             # "all" / "new" modes: short preview, respects tool_preview_length
-            # config (defaults to 40 chars when unset to keep gateway messages
-            # compact — unlike CLI spinners, these persist as permanent messages).
+            # config.  Default to 100 chars for gateway auditability: Telegram
+            # progress bubbles are persistent, but 40 chars cut off the
+            # discriminating tail of paths and shell commands.
+            def _truncate_gateway_tool_preview(name: str, text: str, cap: int) -> str:
+                if cap <= 0 or len(text) <= cap:
+                    return text
+                if cap <= 3:
+                    return text[:cap]
+                # Paths/URLs are usually distinguished by their basename or
+                # query tail; commands often differ in late args. Keep that
+                # tail visible instead of always chopping from the back.
+                tail_tools = {
+                    "read_file", "write_file", "patch", "browser_navigate",
+                    "vision_analyze", "terminal",
+                }
+                if name in tail_tools:
+                    return "..." + text[-(cap - 3):]
+                return text[:cap - 3] + "..."
+
             if preview:
                 from agent.display import get_tool_preview_max_len
                 _pl = get_tool_preview_max_len()
-                _cap = _pl if _pl > 0 else 40
-                if len(preview) > _cap:
-                    preview = preview[:_cap - 3] + "..."
+                _cap = _pl if _pl > 0 else 100
+                preview = _truncate_gateway_tool_preview(tool_name, preview, _cap)
                 msg = f"{emoji} {tool_name}: \"{preview}\""
             else:
                 msg = f"{emoji} {tool_name}..."
