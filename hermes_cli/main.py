@@ -1286,6 +1286,19 @@ def cmd_chat(args):
         print("You can run 'hermes setup' at any time to configure.")
         sys.exit(1)
 
+    # Brain1/open-brain hard startup gate.  If the configured durable memory
+    # MCP server is down, do not start an agent session that pretends durable
+    # memory exists.
+    try:
+        from hermes_cli.brain1_startup_gate import run_brain1_startup_gate
+
+        run_brain1_startup_gate(exit_on_failure=True)
+    except SystemExit:
+        raise
+    except Exception as exc:
+        print(f"Brain1 startup gate failed unexpectedly: {exc}", file=sys.stderr)
+        sys.exit(86)
+
     # Start update check in background (runs while other init happens)
     try:
         from hermes_cli.banner import prefetch_update_check
@@ -10467,8 +10480,10 @@ Examples:
     # Handle top-level --oneshot / -z: single-shot mode, stdout = final
     # response only, nothing else. Bypasses cli.py entirely.
     if getattr(args, "oneshot", None):
+        from hermes_cli.brain1_startup_gate import run_brain1_startup_gate
         from hermes_cli.oneshot import run_oneshot
 
+        run_brain1_startup_gate(exit_on_failure=True)
         sys.exit(run_oneshot(
             args.oneshot,
             model=getattr(args, "model", None),
