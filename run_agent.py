@@ -9420,6 +9420,36 @@ class AIAgent:
                 skip_pre_tool_call_hook=True,
             )
 
+    def _emit_action_evidence_record(
+        self,
+        *,
+        function_name: str,
+        function_args: dict,
+        function_result: str,
+        tool_duration: float | None,
+        effective_task_id: str,
+        tool_call_id: Optional[str] = None,
+        is_error: bool | None = None,
+        source: str = "hermes.run_agent",
+    ) -> None:
+        """Append evidence_record_v1 for one executed action; never blocks actions."""
+        try:
+            from hermes_cli.evidence_records import emit_action_evidence
+            duration_ms = None if tool_duration is None else int(tool_duration * 1000)
+            emit_action_evidence(
+                action_name=function_name,
+                action_args=function_args,
+                result=function_result,
+                duration_ms=duration_ms,
+                session_id=self.session_id or "",
+                task_id=effective_task_id or "",
+                tool_call_id=tool_call_id or "",
+                source=source,
+                error=is_error,
+            )
+        except Exception:
+            pass
+
     @staticmethod
     def _wrap_verbose(label: str, text: str, indent: str = "     ") -> str:
         """Word-wrap verbose tool output to fit the terminal width.
@@ -9635,6 +9665,16 @@ class AIAgent:
                 logger.info("tool %s failed (%.2fs): %s", function_name, duration, result[:200])
             else:
                 logger.info("tool %s completed (%.2fs, %d chars)", function_name, duration, len(result))
+            self._emit_action_evidence_record(
+                function_name=function_name,
+                function_args=function_args,
+                function_result=result,
+                tool_duration=duration,
+                effective_task_id=effective_task_id,
+                tool_call_id=tool_call.id,
+                is_error=is_error,
+                source="hermes.run_agent.concurrent",
+            )
             results[index] = (function_name, function_args, result, duration, is_error, False)
             # Tear down worker-tid tracking.  Clear any interrupt bit we may
             # have set so the next task scheduled onto this recycled tid
@@ -10154,6 +10194,17 @@ class AIAgent:
                 logger.warning("Tool %s returned error (%.2fs): %s", function_name, tool_duration, result_preview)
             else:
                 logger.info("tool %s completed (%.2fs, %d chars)", function_name, tool_duration, len(function_result))
+
+            self._emit_action_evidence_record(
+                function_name=function_name,
+                function_args=function_args,
+                function_result=function_result,
+                tool_duration=tool_duration,
+                effective_task_id=effective_task_id,
+                tool_call_id=getattr(tool_call, "id", None),
+                is_error=_is_error_result,
+                source="hermes.run_agent.sequential",
+            )
 
             if not _execution_blocked and self.tool_progress_callback:
                 try:

@@ -810,12 +810,44 @@ def handle_function_call(
         except Exception:
             pass
 
+        if not skip_pre_tool_call_hook:
+            try:
+                from hermes_cli.evidence_records import emit_action_evidence
+                emit_action_evidence(
+                    action_name=function_name,
+                    action_args=function_args,
+                    result=result,
+                    duration_ms=duration_ms,
+                    session_id=session_id or "",
+                    task_id=task_id or "",
+                    tool_call_id=tool_call_id or "",
+                    source="hermes.model_tools",
+                )
+            except Exception:
+                pass
         return result
 
     except Exception as e:
         error_msg = f"Error executing {function_name}: {str(e)}"
         logger.exception(error_msg)
-        return json.dumps({"error": error_msg}, ensure_ascii=False)
+        error_result = json.dumps({"error": error_msg}, ensure_ascii=False)
+        if not skip_pre_tool_call_hook:
+            try:
+                from hermes_cli.evidence_records import emit_action_evidence
+                emit_action_evidence(
+                    action_name=function_name,
+                    action_args=function_args,
+                    result=error_result,
+                    duration_ms=None,
+                    session_id=session_id or "",
+                    task_id=task_id or "",
+                    tool_call_id=tool_call_id or "",
+                    source="hermes.model_tools",
+                    error=True,
+                )
+            except Exception:
+                pass
+        return error_result
 
 
 # =============================================================================
