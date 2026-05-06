@@ -5052,7 +5052,13 @@ class AIAgent:
             except Exception:
                 pass
 
-        return "\n\n".join(p.strip() for p in prompt_parts if p.strip())
+        system_prompt = "\n\n".join(p.strip() for p in prompt_parts if p.strip())
+        try:
+            from hermes_cli.scaffold_v3_integration import apply_scaffold_v3_to_system_prompt
+            system_prompt = apply_scaffold_v3_to_system_prompt(system_prompt)
+        except Exception as exc:
+            logger.warning("scaffold v3 prompt integration failed open: %s", exc)
+        return system_prompt
 
     # =========================================================================
     # Pre/post-call guardrails (inspired by PR #1321 — @alireza78a)
